@@ -8,7 +8,7 @@ Infrastructure for my self-hosted apps (currently [huis](../huis-app)) on [Exosc
 |---|---|
 | `exoscale_compute_instance.server` | Debian 13 VM (default `standard.small`, 2 GB) with IPv4 + IPv6 |
 | `exoscale_security_group.web` | Firewall: only 22 (SSH), 80, 443 from outside |
-| `cloud-init.yaml.tftpl` | First boot: SSH keys and hardening, automatic security updates, swap |
+| `cloud-init.yaml.tftpl` | First boot: SSH keys and hardening, automatic security updates, swap, Docker |
 
 ## Prerequisites
 
