@@ -1,0 +1,57 @@
+#cloud-config
+# Runs exactly once, on the first boot of the VM.
+# Rendered by OpenTofu (templatefile): dollar-brace expressions are template variables.
+# After changing this file: `make rebuild` (cloud-init does not re-run on an existing VM).
+
+timezone: Europe/Zurich
+
+# --- Login ------------------------------------------------------------------
+# Keys for the default user (debian). JSON is valid YAML, so jsonencode
+# produces a correctly quoted list.
+ssh_authorized_keys: ${jsonencode(ssh_public_keys)}
+ssh_pwauth: false
+disable_root: true
+
+# --- Packages ---------------------------------------------------------------
+package_update: true
+package_upgrade: true
+packages:
+  - unattended-upgrades
+
+# --- Swap -------------------------------------------------------------------
+# Buffer against memory spikes; without it the OOM killer strikes immediately.
+swap:
+  filename: /swapfile
+  size: 2G
+  maxsize: 2G
+
+# --- Files ------------------------------------------------------------------
+write_files:
+  # Drop-in overrides Debian's defaults; files in sshd_config.d are read first,
+  # and for sshd the first value wins.
+  - path: /etc/ssh/sshd_config.d/10-hardening.conf
+    permissions: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      X11Forwarding no
+      AllowAgentForwarding no
+
+  # Turns on the daily apt timer for unattended-upgrades.
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    permissions: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+  # Kernel and libc updates only take effect after a reboot.
+  - path: /etc/apt/apt.conf.d/52unattended-upgrades-local
+    permissions: "0644"
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "04:00";
+      Unattended-Upgrade::Remove-Unused-Dependencies "true";
+
+runcmd:
+  - sshd -t && systemctl reload ssh

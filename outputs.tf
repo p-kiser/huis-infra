@@ -10,5 +10,5 @@ output "ipv6" {
 
 output "ssh" {
   description = "How to log in. The default user depends on the template (Debian: debian)."
-  value       = "ssh -i ${trimsuffix(pathexpand(var.ssh_public_key_path), ".pub")} debian@${exoscale_compute_instance.server.public_ip_address}"
+  value       = "ssh ${var.ssh_identity_file == null ? "" : "-i ${pathexpand(var.ssh_identity_file)} "}debian@${exoscale_compute_instance.server.public_ip_address}"
 }

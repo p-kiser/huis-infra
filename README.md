@@ -8,18 +8,19 @@ Infrastructure for my self-hosted apps (currently [huis](../huis-app)) on [Exosc
 |---|---|
 | `exoscale_compute_instance.server` | Debian 13 VM (default `standard.small`, 2 GB) with IPv4 + IPv6 |
 | `exoscale_security_group.web` | Firewall: only 22 (SSH), 80, 443 from outside |
-| `exoscale_ssh_key.admin` | Public key allowed to log in |
+| `cloud-init.yaml.tftpl` | First boot: SSH keys and hardening, automatic security updates, swap |
 
 ## Prerequisites
 
 - [OpenTofu](https://opentofu.org/docs/intro/install/) ≥ 1.10
 - An Exoscale API key with a role limited to compute (later also DNS and object storage)
-- An SSH key pair: `ssh-keygen -t ed25519 -f ~/.ssh/huis-exoscale -C huis-exoscale`
+- One SSH key per device, listed in `terraform.tfvars` (see `terraform.tfvars.example`)
 
 ## Usage
 
 ```bash
 cp .envrc.example .envrc     # fill in the API key, then: direnv allow
+cp terraform.tfvars.example terraform.tfvars   # add your public keys
 make init
 make plan
 make apply

@@ -3,11 +3,6 @@ data "exoscale_template" "os" {
   name = var.template
 }
 
-resource "exoscale_ssh_key" "admin" {
-  name       = "${var.name}-admin"
-  public_key = file(pathexpand(var.ssh_public_key_path))
-}
-
 # ----------------------------------------------------------------------------
 # Firewall: only SSH, HTTP and HTTPS are reachable from outside.
 # Everything else (Postgres, the app port) stays internal.
@@ -64,8 +59,12 @@ resource "exoscale_compute_instance" "server" {
   disk_size   = var.disk_size
   ipv6        = true
 
-  ssh_keys           = [exoscale_ssh_key.admin.name]
   security_group_ids = [exoscale_security_group.web.id]
+
+  # First-boot setup: users, SSH hardening, updates, swap. See cloud-init.yaml.tftpl.
+  user_data = templatefile("${path.module}/cloud-init.yaml.tftpl", {
+    ssh_public_keys = values(var.ssh_public_keys)
+  })
 
   labels = {
     project    = var.name

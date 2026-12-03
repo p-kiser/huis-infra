@@ -28,10 +28,20 @@ variable "template" {
   default     = "Linux Debian 13 (Trixie) 64-bit"
 }
 
-variable "ssh_public_key_path" {
-  description = "Path to the public SSH key that may log in to the server."
+variable "ssh_public_keys" {
+  description = "Public SSH keys allowed to log in as the admin user, one per device (e.g. { laptop = \"ssh-ed25519 AAAA... pascal@laptop\" })."
+  type        = map(string)
+
+  validation {
+    condition     = length(var.ssh_public_keys) > 0
+    error_message = "At least one SSH key is required, otherwise nobody can log in."
+  }
+}
+
+variable "ssh_identity_file" {
+  description = "Private key for the ssh output (e.g. ~/.ssh/huis-exoscale). Leave null if your agent or ~/.ssh/config picks the key."
   type        = string
-  default     = "~/.ssh/huis-exoscale.pub"
+  default     = null
 }
 
 variable "ssh_allowed_cidrs" {
