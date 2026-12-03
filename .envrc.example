@@ -1,0 +1,4 @@
+# Copy to .envrc (gitignored) and run `direnv allow`, or export these in your shell.
+# Create the key in the Exoscale portal under IAM.
+export EXOSCALE_API_KEY=""
+export EXOSCALE_API_SECRET=""

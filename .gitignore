@@ -1,0 +1,19 @@
+# Provider plugins (re-downloaded by `tofu init`)
+.terraform/
+
+# State contains IPs, IDs and potentially secrets: never commit it
+*.tfstate
+*.tfstate.*
+crash.log
+
+# Real variable values stay local; commit only *.tfvars.example
+*.tfvars
+!*.tfvars.example
+
+# Credentials
+.envrc
+.env
+
+.DS_Store
+
+# Keep the lock file (.terraform.lock.hcl): it pins provider versions and checksums.
