@@ -1,5 +1,10 @@
 .DEFAULT_GOAL := help
-.PHONY: help init fmt validate plan apply rebuild destroy ssh output cloud-init
+
+# Evaluated lazily (=), so tofu only runs for targets that need it.
+SERVER   = debian@$(shell tofu output -raw ipv4)
+SSH_ARGS = $(shell tofu output -raw ssh_args)
+
+.PHONY: help init fmt validate plan apply rebuild destroy ssh output cloud-init deploy logs
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_/-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -35,3 +40,11 @@ ssh: ## Log in to the server
 
 cloud-init: ## Wait for cloud-init on the server and show its result
 	@$$(tofu output -raw ssh) 'cloud-init status --wait --long'
+
+deploy: ## Copy server/huis to /srv/huis and (re)start the stack
+	ssh $(SSH_ARGS) $(SERVER) 'sudo install -d -o debian -g debian /srv/huis'
+	scp $(SSH_ARGS) server/huis/compose.yaml server/huis/Caddyfile $(SERVER):/srv/huis/
+	ssh $(SSH_ARGS) $(SERVER) 'cd /srv/huis && docker compose pull && docker compose up -d --remove-orphans'
+
+logs: ## Follow the logs of the huis stack
+	ssh -t $(SSH_ARGS) $(SERVER) 'cd /srv/huis && docker compose logs -f --tail=100'

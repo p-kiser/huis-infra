@@ -1,0 +1,70 @@
+# Production stack for huis on the server (/srv/huis).
+# Deployed by `make deploy` from huis-infra; secrets live only in /srv/huis/.env.
+name: huis
+
+services:
+    # The only container reachable from outside: terminates HTTPS
+    # (Let's Encrypt, automatic) and forwards to the app.
+    caddy:
+        image: caddy:2-alpine
+        restart: unless-stopped
+        ports:
+            - '80:80'
+            - '443:443'
+            - '443:443/udp' # HTTP/3
+        volumes:
+            - ./Caddyfile:/etc/caddy/Caddyfile:ro
+            - caddy_data:/data # certificates: losing them means re-issuing
+            - caddy_config:/config
+        depends_on:
+            - app
+        mem_limit: 128m
+
+    app:
+        image: ghcr.io/p-kiser/huis-app:${APP_TAG:-latest}
+        restart: unless-stopped
+        env_file: .env
+        environment:
+            DATABASE_URL: postgres://huis:${POSTGRES_PASSWORD:?}@db:5432/huis
+        volumes:
+            - app_storage:/app/storage
+        depends_on:
+            db:
+                condition: service_healthy
+            migrate:
+                condition: service_completed_successfully
+        mem_limit: 256m
+
+    # Runs the migrations once per deploy, before the app starts.
+    migrate:
+        image: ghcr.io/p-kiser/huis-app:${APP_TAG:-latest}
+        command: ['migrate', '--force']
+        restart: 'no'
+        env_file: .env
+        environment:
+            DATABASE_URL: postgres://huis:${POSTGRES_PASSWORD:?}@db:5432/huis
+        depends_on:
+            db:
+                condition: service_healthy
+
+    db:
+        image: postgres:18-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_USER: huis
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+            POSTGRES_DB: huis
+        volumes:
+            - pgdata:/var/lib/postgresql
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U huis -d huis']
+            interval: 5s
+            timeout: 5s
+            retries: 10
+        mem_limit: 512m
+
+volumes:
+    caddy_data:
+    caddy_config:
+    app_storage:
+    pgdata:

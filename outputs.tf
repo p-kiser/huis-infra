@@ -12,3 +12,8 @@ output "ssh" {
   description = "How to log in. The default user depends on the template (Debian: debian)."
   value       = "ssh ${var.ssh_identity_file == null ? "" : "-i ${pathexpand(var.ssh_identity_file)} "}debian@${exoscale_compute_instance.server.public_ip_address}"
 }
+
+output "ssh_args" {
+  description = "Extra arguments for ssh/scp (the identity file, if set). Used by make deploy."
+  value       = var.ssh_identity_file == null ? "" : "-i ${pathexpand(var.ssh_identity_file)}"
+}
