@@ -17,3 +17,6 @@ crash.log
 .DS_Store
 
 # Keep the lock file (.terraform.lock.hcl): it pins provider versions and checksums.
+
+# age private keys (backup encryption): never commit
+*.key

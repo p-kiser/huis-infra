@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Daily database backup: pg_dump -> age (encrypt) -> Exoscale object storage.
+# Installed to /usr/local/bin/huis-backup by `make deploy`, run by huis-backup.timer.
+# The API key may only upload; the bucket's object lock protects every backup for 30 days.
+set -euo pipefail
+
+# BACKUP_BUCKET, BACKUP_ZONE, BACKUP_KEY, BACKUP_SECRET, BACKUP_AGE_RECIPIENT
+# shellcheck source=/dev/null
+source /srv/huis/backup.env
+
+name="postgres/huis-$(date -u +%Y-%m-%dT%H-%M-%SZ).dump.age"
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+
+# Custom format is compressed and restorable with pg_restore. pipefail makes a
+# failing pg_dump fail the whole pipeline, even though age succeeds.
+cd /srv/huis
+docker compose exec -T db pg_dump --username=huis --dbname=huis --format=custom \
+    | age --recipient "$BACKUP_AGE_RECIPIENT" > "$tmp"
+
+size="$(stat -c %s "$tmp")"
+if [ "$size" -lt 1000 ]; then
+    echo "backup is suspiciously small (${size} bytes), not uploading" >&2
+    exit 1
+fi
+
+# S3 requires Content-MD5 for uploads into buckets with object lock.
+md5="$(openssl md5 -binary "$tmp" | base64)"
+
+# curl signs the request itself (AWS Signature v4), so no extra tools are needed.
+# The credentials come from stdin (--config -) instead of the command line,
+# where other processes could see them in `ps`.
+curl --fail --silent --show-error \
+    --aws-sigv4 "aws:amz:${BACKUP_ZONE}:s3" \
+    --config - \
+    --header "Content-MD5: ${md5}" \
+    --header "x-amz-content-sha256: UNSIGNED-PAYLOAD" \
+    --upload-file "$tmp" \
+    "https://sos-${BACKUP_ZONE}.exo.io/${BACKUP_BUCKET}/${name}" \
+    <<< "user = \"${BACKUP_KEY}:${BACKUP_SECRET}\""
+
+echo "uploaded ${name} (${size} bytes)"

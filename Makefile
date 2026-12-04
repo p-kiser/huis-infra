@@ -4,7 +4,7 @@
 SERVER   = debian@$(shell tofu output -raw ipv4)
 SSH_ARGS = $(shell tofu output -raw ssh_args)
 
-.PHONY: help init fmt validate plan apply rebuild destroy ssh output cloud-init deploy logs
+.PHONY: help init fmt validate plan apply rebuild destroy ssh output cloud-init deploy logs backup
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_/-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -44,7 +44,14 @@ cloud-init: ## Wait for cloud-init on the server and show its result
 deploy: ## Copy server/huis to /srv/huis and (re)start the stack
 	ssh $(SSH_ARGS) $(SERVER) 'sudo install -d -o debian -g debian /srv/huis'
 	scp $(SSH_ARGS) server/huis/compose.yaml server/huis/Caddyfile $(SERVER):/srv/huis/
+	scp $(SSH_ARGS) server/huis/backup/* $(SERVER):/tmp/
+	ssh $(SSH_ARGS) $(SERVER) 'sudo install -m 755 /tmp/huis-backup /usr/local/bin/ \
+	  && sudo install -m 644 /tmp/huis-backup.service /tmp/huis-backup.timer /etc/systemd/system/ \
+	  && sudo systemctl daemon-reload && sudo systemctl enable --now huis-backup.timer'
 	ssh $(SSH_ARGS) $(SERVER) 'cd /srv/huis && docker compose pull && docker compose up -d --remove-orphans'
 
 logs: ## Follow the logs of the huis stack
 	ssh -t $(SSH_ARGS) $(SERVER) 'cd /srv/huis && docker compose logs -f --tail=100'
+
+backup: ## Run a backup now and show its log
+	ssh $(SSH_ARGS) $(SERVER) 'sudo systemctl start huis-backup.service; sudo journalctl -u huis-backup -n 20 --no-pager'
