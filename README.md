@@ -113,6 +113,54 @@ scripts/create-backup-bucket.sh   # creates p-kiser-huis-backups, prints lock an
 
 Old backups are kept for now: a dump is a few KB, a year of daily backups costs less than a cent.
 
+### Setting up the backup job (once)
+
+Backups are encrypted with [age](https://age-encryption.org) before they leave the server.
+The server only has the public key; the private key is needed for every restore.
+
+The key must be a classic X25519 key (`age1...`, about 62 characters): Debian 13 ships age 1.2,
+which can't encrypt to post-quantum keys (`age1pq1...`). Newer `age-keygen` versions may create
+post-quantum keys by default, so generate it with age 1.2.1 itself:
+
+```bash
+brew install age
+go run filippo.io/age/cmd/age-keygen@v1.2.1 -o huis-backup.key   # prints the public key (age1...)
+# Store the whole content of huis-backup.key in the password manager, then: rm huis-backup.key
+```
+
+On the server, `age` comes with cloud-init. On a VM created before that: `sudo apt install age`.
+Then create `/srv/huis/backup.env` from `server/huis/backup.env.example` (chmod 600) with the
+upload key (`tofu output -raw backup_key`, `tofu output -raw backup_secret`) and the public age key.
+
+```bash
+make deploy   # installs /usr/local/bin/huis-backup and the systemd timer (daily around 03:15)
+make backup   # run once now and show the log
+```
+
+### Restore test
+
+A backup only counts once it has been restored. On the laptop (needs Docker, the AWS CLI
+profile `exo` and `age`), copy the age private key to the clipboard and run:
+
+```bash
+scripts/restore-test.sh   # latest backup -> decrypt -> throwaway Postgres container -> row counts
+```
+
+Production is not touched; the container and the decrypted dump are removed afterwards.
+
+### Restoring production
+
+```bash
+# download and decrypt the backup as restore-test.sh does, then:
+scp $(tofu output -raw ssh_args) backup.dump debian@<ipv4>:/tmp/
+make ssh
+cd /srv/huis
+docker compose stop app
+docker compose exec -T db pg_restore -U huis -d huis --clean --if-exists --no-owner < /tmp/backup.dump
+docker compose start app
+rm /tmp/backup.dump
+```
+
 ## State
 
 The state is local for now (`terraform.tfstate`, gitignored). It contains resource IDs and IP addresses and must never be committed.
