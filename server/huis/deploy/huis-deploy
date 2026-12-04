@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Deploys one specific app image: huis-deploy sha-<40 hex characters>
+#
+# Called by CI over SSH as the restricted `deploy` user, which may run only this
+# script, only as `debian` (see huis-deploy.sudoers and the forced command in
+# ~deploy/.ssh/authorized_keys). Can also be run by hand on the server for a rollback.
+set -euo pipefail
+
+tag="${1:-}"
+
+# The only accepted input. Anything else - options, spaces, `;` - is rejected,
+# so nothing can be smuggled into the commands below.
+if [[ ! "$tag" =~ ^sha-[0-9a-f]{40}$ ]]; then
+    echo "usage: huis-deploy sha-<40 hex characters>" >&2
+    exit 2
+fi
+
+cd /srv/huis
+
+echo "==> Backup before deploying ${tag}"
+/usr/local/bin/huis-backup
+
+echo "==> Pinning APP_TAG=${tag} in .env"
+if grep -q '^APP_TAG=' .env; then
+    sed -i "s/^APP_TAG=.*/APP_TAG=${tag}/" .env
+else
+    echo "APP_TAG=${tag}" >> .env
+fi
+
+echo "==> Pulling and starting"
+docker compose pull app migrate
+docker compose up -d --remove-orphans
+
+echo "==> Waiting for the app"
+for _ in $(seq 30); do
+    if docker compose exec -T caddy wget -q -O /dev/null http://app:8000/up; then
+        echo "==> ${tag} is up"
+        docker image prune -f > /dev/null
+        exit 0
+    fi
+    sleep 2
+done
+
+echo "app did not answer on /up after 60s; check: docker compose logs migrate app" >&2
+exit 1

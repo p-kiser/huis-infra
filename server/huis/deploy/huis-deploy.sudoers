@@ -1,0 +1,2 @@
+# The CI deploy user may run exactly one command, as debian, without a password.
+deploy ALL=(debian) NOPASSWD: /usr/local/bin/huis-deploy

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Sets up the restricted `deploy` user for CI. Idempotent; run with sudo.
+# Expects the files from server/huis/deploy in /tmp and the public deploy key on stdin.
+set -euo pipefail
+
+pubkey="$(cat)"
+if [[ ! "$pubkey" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+(\ [^\"]*)?$ ]]; then
+    echo "expected an ssh-ed25519 public key on stdin" >&2
+    exit 1
+fi
+
+# A system user without password: it can only log in with the key below.
+if ! id deploy > /dev/null 2>&1; then
+    useradd --system --create-home --shell /bin/sh deploy
+fi
+
+install -m 755 /tmp/huis-deploy /usr/local/bin/huis-deploy
+
+# Check the sudoers syntax before installing: a broken file would break sudo entirely.
+visudo -cf /tmp/huis-deploy.sudoers
+install -m 440 /tmp/huis-deploy.sudoers /etc/sudoers.d/huis-deploy
+
+# Forced command: whatever the client asks for, only huis-deploy runs, with the
+# requested command as its single argument. No shell, no tunnels, no agent.
+home="$(getent passwd deploy | cut -d: -f6)"
+install -d -m 700 -o deploy -g deploy "${home}/.ssh"
+printf '%s %s\n' \
+    'command="sudo -u debian /usr/local/bin/huis-deploy \"$SSH_ORIGINAL_COMMAND\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-user-rc' \
+    "$pubkey" > "${home}/.ssh/authorized_keys"
+chown deploy:deploy "${home}/.ssh/authorized_keys"
+chmod 600 "${home}/.ssh/authorized_keys"
+
+rm -f /tmp/huis-deploy /tmp/huis-deploy.sudoers /tmp/setup-deploy-user
+echo "deploy user ready"

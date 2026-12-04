@@ -4,7 +4,7 @@
 SERVER   = debian@$(shell tofu output -raw ipv4)
 SSH_ARGS = $(shell tofu output -raw ssh_args)
 
-.PHONY: help init fmt validate plan apply rebuild destroy ssh output cloud-init deploy logs backup
+.PHONY: help init fmt validate plan apply rebuild destroy ssh output cloud-init deploy logs backup deploy-user rollback
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_/-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -55,3 +55,12 @@ logs: ## Follow the logs of the huis stack
 
 backup: ## Run a backup now and show its log
 	ssh $(SSH_ARGS) $(SERVER) 'sudo systemctl start huis-backup.service; sudo journalctl -u huis-backup -n 20 --no-pager'
+
+deploy-user: ## Set up the restricted CI deploy user (DEPLOY_KEY=~/.ssh/huis-deploy.pub)
+	@test -n "$(DEPLOY_KEY)" || { echo "usage: make deploy-user DEPLOY_KEY=~/.ssh/huis-deploy.pub"; exit 1; }
+	scp $(SSH_ARGS) server/huis/deploy/* $(SERVER):/tmp/
+	ssh $(SSH_ARGS) $(SERVER) 'sudo bash /tmp/setup-deploy-user' < $(DEPLOY_KEY)
+
+rollback: ## Deploy an earlier app image (TAG=sha-<commit>)
+	@test -n "$(TAG)" || { echo "usage: make rollback TAG=sha-<commit>"; exit 1; }
+	ssh $(SSH_ARGS) $(SERVER) '/usr/local/bin/huis-deploy $(TAG)'

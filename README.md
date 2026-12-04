@@ -92,6 +92,28 @@ make logs
 
 `.env` is never touched by a deploy. To pin a specific build, set `APP_TAG=sha-<commit>` in `/srv/huis/.env`; without it the stack runs `latest`.
 
+## Automatic deployment (CI)
+
+Pushes to `master` of huis-app deploy themselves: CI builds `ghcr.io/p-kiser/huis-app:sha-<commit>`
+and calls the server over SSH. The CI key can do exactly one thing:
+
+| Piece | What it does |
+|---|---|
+| user `deploy` | no password, not in the docker group, no sudo except the line below |
+| forced command (`authorized_keys`) | whatever CI sends, only `huis-deploy "<command>"` runs; no shell, no tunnels |
+| `/etc/sudoers.d/huis-deploy` | `deploy` may run `/usr/local/bin/huis-deploy` as `debian`, nothing else |
+| `huis-deploy sha-<40 hex>` | rejects any other argument; backup, pin `APP_TAG` in `.env`, pull, up, wait for `/up` |
+
+Set up once (and again after changing anything in `server/huis/deploy/`):
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/huis-deploy -C huis-deploy -N ""   # key for CI only
+make deploy-user DEPLOY_KEY=~/.ssh/huis-deploy.pub
+```
+
+Rollback to an earlier build: `make rollback TAG=sha-<commit>`.
+`compose.yaml` and the `Caddyfile` are not deployed by CI; that stays `make deploy`.
+
 ## Backups
 
 Daily, encrypted `pg_dump` of the database into an Exoscale object storage bucket.
