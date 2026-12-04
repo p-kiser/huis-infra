@@ -71,13 +71,16 @@ make deploy
 make logs     # migrate exits with 0, app starts, Caddy obtains the certificate
 ```
 
-## Users
+## Households and users
 
-There is no registration. Create users on the server:
+There is no registration. Create households and users on the server:
 
 ```bash
 make ssh
-cd /srv/huis && docker compose exec app /app/huis-app user:create
+cd /srv/huis
+docker compose exec app /app/huis-app household:create "Some Household"
+docker compose exec app /app/huis-app user:create --household some-household [--owner]
+docker compose exec app /app/huis-app household:add-user some-household someone@example.com
 ```
 
 ## Deploying changes
