@@ -49,3 +49,9 @@ variable "ssh_allowed_cidrs" {
   type        = list(string)
   default     = ["0.0.0.0/0", "::/0"]
 }
+
+variable "backup_bucket" {
+  description = "Name of the backup bucket (created by hand, see README). Bucket names are global, so it must be unique."
+  type        = string
+  default     = "p-kiser-huis-backups"
+}

@@ -9,6 +9,7 @@ Infrastructure for my self-hosted household apps (currently [huis-app](https://g
 | `exoscale_compute_instance.server` | Debian 13 VM (default `standard.small`, 2 GB) with IPv4 + IPv6 |
 | `exoscale_security_group.web` | Firewall: only 22 (SSH), 80, 443 from outside |
 | `cloud-init.yaml.tftpl` | First boot: SSH keys and hardening, automatic security updates, swap, Docker |
+| `backup.tf` | IAM role + API key that may only upload into the backup bucket |
 | `server/huis/` | Production stack in `/srv/huis`: Caddy (HTTPS), app, migrations, Postgres |
 
 ## Prerequisites
@@ -87,6 +88,30 @@ make logs
 ```
 
 `.env` is never touched by a deploy. To pin a specific build, set `APP_TAG=sha-<commit>` in `/srv/huis/.env`; without it the stack runs `latest`.
+
+## Backups
+
+Daily, encrypted `pg_dump` of the database into an Exoscale object storage bucket.
+
+| Who | Can do |
+|---|---|
+| Server (`huis-backup-writer` key, managed in `backup.tf`) | upload into the backup bucket — nothing else: no read, list or delete |
+| You (personal SOS key, laptop only) | create the bucket, list, download, clean up |
+| Object lock (governance, 30 days) | protects every backup against delete and overwrite, even with a compromised server |
+
+### Creating the bucket (once, by hand)
+
+The OpenTofu provider can't create buckets, and object lock can only be enabled at creation.
+Use the AWS CLI (SOS speaks the S3 API) with a personal API key that has access to SOS
+(create it in the portal under IAM, keep it in the password manager):
+
+```bash
+brew install awscli
+aws configure --profile exo       # SOS key, SOS secret, region ch-dk-2, output json
+scripts/create-backup-bucket.sh   # creates p-kiser-huis-backups, prints lock and versioning status
+```
+
+Old backups are kept for now: a dump is a few KB, a year of daily backups costs less than a cent.
 
 ## State
 
