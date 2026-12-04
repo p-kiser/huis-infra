@@ -4,13 +4,34 @@
 # The API key may only upload; the bucket's object lock protects every backup for 30 days.
 set -euo pipefail
 
-# BACKUP_BUCKET, BACKUP_ZONE, BACKUP_KEY, BACKUP_SECRET, BACKUP_AGE_RECIPIENT
+# BACKUP_BUCKET, BACKUP_ZONE, BACKUP_KEY, BACKUP_SECRET, BACKUP_AGE_RECIPIENT,
+# optional BACKUP_PING_URL (healthchecks.io)
 # shellcheck source=/dev/null
 source /srv/huis/backup.env
 
+# Reports to healthchecks.io: "/start", "/fail" or "" (success). If no ping
+# arrives in time, healthchecks.io alerts, even when the whole server is gone.
+# A failing ping must never fail the backup itself, hence "|| true".
+hc_ping() {
+    [ -n "${BACKUP_PING_URL:-}" ] || return 0
+    curl --fail --silent --show-error --max-time 10 --retry 3 --output /dev/null \
+        "${BACKUP_PING_URL}$1" || true
+}
+
+tmp=""
+finish() {
+    local status=$?
+    rm -f "$tmp"
+    if [ "$status" -ne 0 ]; then
+        hc_ping /fail
+    fi
+}
+trap finish EXIT
+
+hc_ping /start
+
 name="postgres/huis-$(date -u +%Y-%m-%dT%H-%M-%SZ).dump.age"
 tmp="$(mktemp)"
-trap 'rm -f "$tmp"' EXIT
 
 # Custom format is compressed and restorable with pg_restore. pipefail makes a
 # failing pg_dump fail the whole pipeline, even though age succeeds.
@@ -40,3 +61,4 @@ curl --fail --silent --show-error \
     <<< "user = \"${BACKUP_KEY}:${BACKUP_SECRET}\""
 
 echo "uploaded ${name} (${size} bytes)"
+hc_ping ""

@@ -137,6 +137,12 @@ make deploy   # installs /usr/local/bin/huis-backup and the systemd timer (daily
 make backup   # run once now and show the log
 ```
 
+### Monitoring the backups
+
+A check on [healthchecks.io](https://healthchecks.io) (period 1 day, grace 2 hours) receives a ping
+at the start, on success and on failure. If no success ping arrives in time — failed backup, broken
+timer, dead server — it sends an alert. Its URL goes into `BACKUP_PING_URL` in `/srv/huis/backup.env`.
+
 ### Restore test
 
 A backup only counts once it has been restored. On the laptop (needs Docker, the AWS CLI
