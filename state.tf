@@ -34,22 +34,15 @@ terraform {
       keys = key_provider.pbkdf2.passphrase
     }
 
-    # Only for the one-time migration: lets OpenTofu read the old, unencrypted state.
-    # Remove after the migration (see README, State).
-    method "unencrypted" "migrate" {}
-
+    # enforced: refuse to read or write unencrypted state or plans.
     state {
-      method = method.aes_gcm.default
-      fallback {
-        method = method.unencrypted.migrate
-      }
+      method   = method.aes_gcm.default
+      enforced = true
     }
 
     plan {
-      method = method.aes_gcm.default
-      fallback {
-        method = method.unencrypted.migrate
-      }
+      method   = method.aes_gcm.default
+      enforced = true
     }
   }
 }

@@ -194,5 +194,25 @@ rm /tmp/backup.dump
 
 ## State
 
-The state is local for now (`terraform.tfstate`, gitignored). It contains resource IDs and IP addresses and must never be committed.
-Moving it to Exoscale object storage is a planned next step.
+OpenTofu keeps its state in the versioned bucket `p-kiser-huis-tfstate` on SOS (`state.tf`).
+OpenTofu encrypts it before upload (pbkdf2 passphrase + AES-GCM), so the bucket never sees IDs, IPs or the backup secret in plain text.
+A lock file in the bucket prevents two concurrent `apply`s.
+
+Needed in `.envrc` (see `.envrc.example`):
+
+- `AWS_PROFILE=exo`: personal SOS key for the bucket.
+- `TF_VAR_state_passphrase`: the encryption passphrase. **Without it the state is unreadable**; it lives in the password manager.
+
+New machine: install OpenTofu and the AWS CLI, set up the profile `exo` and `.envrc`, then `make init`.
+
+Restoring an older state version (e.g. after a broken `apply`):
+
+```sh
+aws s3api --endpoint-url https://sos-ch-dk-2.exo.io list-object-versions \
+  --bucket p-kiser-huis-tfstate --prefix huis/terraform.tfstate
+aws s3api --endpoint-url https://sos-ch-dk-2.exo.io get-object \
+  --bucket p-kiser-huis-tfstate --key huis/terraform.tfstate --version-id <id> old.tfstate
+```
+
+The downloaded file is still encrypted; upload it again with `tofu state push -force old.tfstate` (`-force` because its serial is older than the current one).
+The bucket was created once by hand with `scripts/create-state-bucket.sh`.
