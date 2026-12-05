@@ -35,6 +35,24 @@ services:
                 condition: service_completed_successfully
         mem_limit: 256m
 
+    # Runs scheduled tasks (recurring expenses, see src/console/mod.rs in huis-app):
+    # same image as the app, different command. Separate from the app so a crash or
+    # restart of one doesn't touch the other.
+    scheduler:
+        image: ghcr.io/p-kiser/huis-app:${APP_TAG:-latest}
+        command: ['schedule:work']
+        restart: unless-stopped
+        env_file: .env
+        environment:
+            DATABASE_URL: postgres://huis:${POSTGRES_PASSWORD:?}@db:5432/huis
+        depends_on:
+            db:
+                condition: service_healthy
+            migrate:
+                condition: service_completed_successfully
+        # Uses ~17 MiB when idle (docker stats, Dec 2026).
+        mem_limit: 64m
+
     # Runs the migrations once per deploy, before the app starts.
     migrate:
         image: ghcr.io/p-kiser/huis-app:${APP_TAG:-latest}

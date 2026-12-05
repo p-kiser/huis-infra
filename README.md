@@ -114,6 +114,18 @@ make deploy-user DEPLOY_KEY=~/.ssh/huis-deploy.pub
 Rollback to an earlier build: `make rollback TAG=sha-<commit>`.
 `compose.yaml` and the `Caddyfile` are not deployed by CI; that stays `make deploy`.
 
+## Scheduled tasks
+
+The `scheduler` service runs the app's scheduled tasks (`#[schedule::tasks]` in huis-app's
+`src/console/mod.rs`), currently the nightly `expenses:recurring` at 02:00 UTC.
+It's the app image with the command `schedule:work`, deployed together with the app.
+
+```sh
+docker compose logs scheduler                                  # what ran
+docker compose run --rm scheduler schedule:list                # the schedule and next runs (UTC)
+docker compose run --rm scheduler expenses:recurring           # run a task by hand
+```
+
 ## Backups
 
 Daily, encrypted `pg_dump` of the database into an Exoscale object storage bucket.
