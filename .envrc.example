@@ -2,3 +2,9 @@
 # Create the key in the Exoscale portal under IAM.
 export EXOSCALE_API_KEY=""
 export EXOSCALE_API_SECRET=""
+
+# State backend: personal SOS key from the AWS CLI profile (aws configure --profile exo).
+export AWS_PROFILE="exo"
+# State encryption. Generate once with `openssl rand -base64 32` and keep it in the password manager:
+# without it the state can't be decrypted.
+export TF_VAR_state_passphrase=""

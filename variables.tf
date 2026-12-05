@@ -55,3 +55,14 @@ variable "backup_bucket" {
   type        = string
   default     = "p-kiser-huis-backups"
 }
+
+variable "state_passphrase" {
+  description = "Passphrase for the state encryption (set TF_VAR_state_passphrase, never in a file in this repo)."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = length(var.state_passphrase) >= 16
+    error_message = "The state passphrase must be at least 16 characters long."
+  }
+}
