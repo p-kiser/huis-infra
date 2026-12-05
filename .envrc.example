@@ -1,10 +1,14 @@
 # Copy to .envrc (gitignored) and run `direnv allow`, or export these in your shell.
-# Create the key in the Exoscale portal under IAM.
+# Every `tofu` command needs all of them, and so does every make target that reads
+# `tofu output` (deploy, ssh, logs, backup, …): without them the server address is empty.
+
+# Exoscale API (VM, firewall, IAM). Create the key in the Exoscale portal under IAM.
 export EXOSCALE_API_KEY=""
 export EXOSCALE_API_SECRET=""
 
 # State backend: personal SOS key from the AWS CLI profile (aws configure --profile exo).
 export AWS_PROFILE="exo"
-# State encryption. Generate once with `openssl rand -base64 32` and keep it in the password manager:
-# without it the state can't be decrypted.
+
+# State encryption. Generated once with `openssl rand -base64 32`; the original lives in
+# the password manager. Without it the state can't be decrypted.
 export TF_VAR_state_passphrase=""
