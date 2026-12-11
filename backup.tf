@@ -27,7 +27,7 @@ resource "exoscale_iam_role" "backup_writer" {
   }
 }
 
-# The secret ends up in the (local, gitignored) state; read it with
+# The secret ends up in the state (encrypted on SOS, see state.tf); read it with
 # `tofu output -raw backup_secret` and put it into /srv/huis/backup.env.
 resource "exoscale_iam_api_key" "backup_writer" {
   name    = "${var.name}-backup-writer"
