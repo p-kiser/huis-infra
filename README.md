@@ -198,9 +198,10 @@ Production is not touched; the container and the decrypted dump are removed afte
 scp $(tofu output -raw ssh_args) backup.dump debian@<ipv4>:/tmp/
 make ssh
 cd /srv/huis
-docker compose stop app
+# The scheduler too: it writes to the database and would hold locks pg_restore needs.
+docker compose stop app scheduler
 docker compose exec -T db pg_restore -U huis -d huis --clean --if-exists --no-owner < /tmp/backup.dump
-docker compose start app
+docker compose start app scheduler
 rm /tmp/backup.dump
 ```
 
