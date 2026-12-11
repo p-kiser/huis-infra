@@ -38,7 +38,13 @@ until docker exec "$CONTAINER" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>
 
 docker exec "$CONTAINER" createdb -U postgres huis
 docker exec -i "$CONTAINER" pg_restore -U postgres --dbname=huis --no-owner --exit-on-error <"$work/backup.dump"
-docker exec "$CONTAINER" psql -U postgres -d huis \
-    -c 'select (select count(*) from users) as users, (select count(*) from items) as items;'
+# One count per feature table: a table missing from the dump fails here instead of going unnoticed.
+docker exec "$CONTAINER" psql -U postgres -d huis --set ON_ERROR_STOP=1 -c '
+    select (select count(*) from users) as users,
+           (select count(*) from households) as households,
+           (select count(*) from items) as items,
+           (select count(*) from notes) as notes,
+           (select count(*) from expenses) as expenses,
+           (select count(*) from recurring_expenses) as recurring;'
 
 echo "Restore test passed."
