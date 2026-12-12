@@ -57,12 +57,13 @@ On the server:
 sudo install -d -o debian -g debian /srv/huis
 mv /tmp/env /srv/huis/.env && chmod 600 /srv/huis/.env
 openssl rand -hex 32                       # POSTGRES_PASSWORD (hex keeps the database URL valid)
+openssl rand -hex 32                       # APP_DB_PASSWORD
 echo "base64:$(openssl rand -base64 32)"   # APP_KEY
-nano /srv/huis/.env                        # fill in both values
+nano /srv/huis/.env                        # fill in all three values
 exit
 ```
 
-Keep both values in a password manager as well: without `APP_KEY` sessions and encrypted values are lost, without the database password a backup is useless.
+Keep these values in a password manager as well: without `APP_KEY` sessions and encrypted values are lost, without the database password a backup is useless.
 
 Then start the stack and watch it come up:
 
@@ -70,6 +71,16 @@ Then start the stack and watch it come up:
 make deploy
 make logs     # migrate exits with 0, app starts, Caddy obtains the certificate
 ```
+
+### Database roles
+
+The app and the scheduler connect as `huis_app`, which may only read and write rows.
+Only `migrate` connects as the owner `huis` and changes the schema. The one-shot
+service `db-roles` runs `server/huis/db/roles.sql` before every migration: it creates
+`huis_app` on a new server, sets its password from `APP_DB_PASSWORD` and grants access
+to the tables, also to those that later migrations create.
+
+To change `APP_DB_PASSWORD`: edit `/srv/huis/.env`, then `make deploy`.
 
 ## Households and users
 
@@ -95,14 +106,16 @@ make logs
 ## Automatic deployment (CI)
 
 Pushes to `master` of huis-app deploy themselves: CI builds `ghcr.io/p-kiser/huis-app:sha-<commit>`
-and calls the server over SSH. The CI key can do exactly one thing:
+and calls the server over SSH. Every Monday, CI also rebuilds the current commit on fresh base
+images (Debian security patches) and deploys it as `sha-<commit>-<yyyymmdd>`, after the tests
+passed; a tag never changes its image, so rollbacks stay exact. The CI key can do exactly one thing:
 
 | Piece | What it does |
 |---|---|
 | user `deploy` | no password, not in the docker group, no sudo except the line below |
 | forced command (`authorized_keys`) | whatever CI sends, only `huis-deploy "<command>"` runs; no shell, no tunnels |
 | `/etc/sudoers.d/huis-deploy` | `deploy` may run `/usr/local/bin/huis-deploy` as `debian`, nothing else |
-| `huis-deploy sha-<40 hex>` | rejects any other argument; backup, pin `APP_TAG` in `.env`, pull, up, wait for `/up` |
+| `huis-deploy sha-<40 hex>[-<yyyymmdd>]` | rejects any other argument; backup, pin `APP_TAG` in `.env`, pull, up, wait for `/up` |
 
 Set up once (and again after changing anything in `server/huis/deploy/`):
 
@@ -111,7 +124,7 @@ ssh-keygen -t ed25519 -f ~/.ssh/huis-deploy -C huis-deploy -N ""   # key for CI 
 make deploy-user DEPLOY_KEY=~/.ssh/huis-deploy.pub
 ```
 
-Rollback to an earlier build: `make rollback TAG=sha-<commit>`.
+Rollback to an earlier build: `make rollback TAG=sha-<commit>` (or `sha-<commit>-<yyyymmdd>`).
 `compose.yaml` and the `Caddyfile` are not deployed by CI; that stays `make deploy`.
 
 ## Scheduled tasks
@@ -198,9 +211,10 @@ Production is not touched; the container and the decrypted dump are removed afte
 scp $(tofu output -raw ssh_args) backup.dump debian@<ipv4>:/tmp/
 make ssh
 cd /srv/huis
-docker compose stop app
+# The scheduler too: it writes to the database and would hold locks pg_restore needs.
+docker compose stop app scheduler
 docker compose exec -T db pg_restore -U huis -d huis --clean --if-exists --no-owner < /tmp/backup.dump
-docker compose start app
+docker compose start app scheduler
 rm /tmp/backup.dump
 ```
 

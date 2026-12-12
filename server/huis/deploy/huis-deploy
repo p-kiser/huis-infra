@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Deploys one specific app image: huis-deploy sha-<40 hex characters>
+# Deploys one specific app image: huis-deploy sha-<40 hex characters>[-<yyyymmdd>]
+# (the date for huis-app's weekly refresh: the same commit, rebuilt on fresh base images)
 #
 # Called by CI over SSH as the restricted `deploy` user, which may run only this
 # script, only as `debian` (see huis-deploy.sudoers and the forced command in
@@ -10,8 +11,8 @@ tag="${1:-}"
 
 # The only accepted input. Anything else - options, spaces, `;` - is rejected,
 # so nothing can be smuggled into the commands below.
-if [[ ! "$tag" =~ ^sha-[0-9a-f]{40}$ ]]; then
-    echo "usage: huis-deploy sha-<40 hex characters>" >&2
+if [[ ! "$tag" =~ ^sha-[0-9a-f]{40}(-[0-9]{8})?$ ]]; then
+    echo "usage: huis-deploy sha-<40 hex characters>[-<yyyymmdd>]" >&2
     exit 2
 fi
 

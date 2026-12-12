@@ -1,0 +1,27 @@
+# Image updates for the production stack (server/huis/compose.yaml). A merged PR changes
+# nothing on the server by itself: it goes live with the next `make deploy`.
+#
+# cooldown: a new version is proposed only when it's 5 days old (see huis-app's
+# dependabot.yml for why).
+version: 2
+
+updates:
+    - package-ecosystem: docker-compose
+      directory: /server/huis
+      schedule:
+          interval: weekly
+          day: monday
+          time: '06:00'
+          timezone: Europe/Zurich
+      cooldown:
+          default-days: 5
+      ignore:
+          # A new Postgres major version can't read the old data directory: that's a
+          # dump and restore by hand, not a version bump.
+          - dependency-name: postgres
+            update-types: ['version-update:semver-major']
+          # Deployed by huis-app's CI (APP_TAG), not by version bumps here.
+          - dependency-name: ghcr.io/p-kiser/huis-app
+      commit-message:
+          prefix: build
+          include: scope
