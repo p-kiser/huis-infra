@@ -62,6 +62,6 @@ deploy-user: ## Set up the restricted CI deploy user (DEPLOY_KEY=~/.ssh/huis-dep
 	scp $(SSH_ARGS) server/huis/deploy/* $(SERVER):/tmp/
 	ssh $(SSH_ARGS) $(SERVER) 'sudo bash /tmp/setup-deploy-user' < $(DEPLOY_KEY)
 
-rollback: ## Deploy an earlier app image (TAG=sha-<commit>)
+rollback: ## Deploy an earlier app image (TAG=sha-<commit>[-<yyyymmdd>])
 	@test -n "$(TAG)" || { echo "usage: make rollback TAG=sha-<commit>"; exit 1; }
 	ssh $(SSH_ARGS) $(SERVER) '/usr/local/bin/huis-deploy $(TAG)'

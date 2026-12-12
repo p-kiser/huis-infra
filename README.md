@@ -106,14 +106,16 @@ make logs
 ## Automatic deployment (CI)
 
 Pushes to `master` of huis-app deploy themselves: CI builds `ghcr.io/p-kiser/huis-app:sha-<commit>`
-and calls the server over SSH. The CI key can do exactly one thing:
+and calls the server over SSH. Every Monday, CI also rebuilds the current commit on fresh base
+images (Debian security patches) and deploys it as `sha-<commit>-<yyyymmdd>`, after the tests
+passed; a tag never changes its image, so rollbacks stay exact. The CI key can do exactly one thing:
 
 | Piece | What it does |
 |---|---|
 | user `deploy` | no password, not in the docker group, no sudo except the line below |
 | forced command (`authorized_keys`) | whatever CI sends, only `huis-deploy "<command>"` runs; no shell, no tunnels |
 | `/etc/sudoers.d/huis-deploy` | `deploy` may run `/usr/local/bin/huis-deploy` as `debian`, nothing else |
-| `huis-deploy sha-<40 hex>` | rejects any other argument; backup, pin `APP_TAG` in `.env`, pull, up, wait for `/up` |
+| `huis-deploy sha-<40 hex>[-<yyyymmdd>]` | rejects any other argument; backup, pin `APP_TAG` in `.env`, pull, up, wait for `/up` |
 
 Set up once (and again after changing anything in `server/huis/deploy/`):
 
@@ -122,7 +124,7 @@ ssh-keygen -t ed25519 -f ~/.ssh/huis-deploy -C huis-deploy -N ""   # key for CI 
 make deploy-user DEPLOY_KEY=~/.ssh/huis-deploy.pub
 ```
 
-Rollback to an earlier build: `make rollback TAG=sha-<commit>`.
+Rollback to an earlier build: `make rollback TAG=sha-<commit>` (or `sha-<commit>-<yyyymmdd>`).
 `compose.yaml` and the `Caddyfile` are not deployed by CI; that stays `make deploy`.
 
 ## Scheduled tasks
