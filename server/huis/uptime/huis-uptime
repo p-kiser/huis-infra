@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Uptime check: does huis answer on /up from the outside, through DNS, Caddy and TLS?
+# Installed to /usr/local/bin/huis-uptime by `make deploy`, run every 5 minutes by huis-uptime.timer.
+#
+# Reports to healthchecks.io: "" when up, "/fail" when not (alerts right away). When the pings
+# stop (dead server, broken timer), healthchecks.io alerts after the grace time.
+set -euo pipefail
+
+# UPTIME_URL, UPTIME_PING_URL. Optional: without them, there is nothing to report to.
+[ -r /srv/huis/uptime.env ] || exit 0
+# shellcheck source=/dev/null
+source /srv/huis/uptime.env
+[ -n "${UPTIME_PING_URL:-}" ] || exit 0
+
+# Retried for 30 s or more: a deploy restarts the app for a few seconds, and that's no outage.
+status=0
+error="$(curl --fail --silent --show-error --max-time 10 \
+    --retry 3 --retry-delay 10 --retry-all-errors \
+    --output /dev/null "$UPTIME_URL" 2>&1)" || status=$?
+
+suffix=""
+[ "$status" -eq 0 ] || suffix="/fail"
+
+# curl's error (empty when up) becomes the ping's entry in the check's log.
+curl --fail --silent --show-error --max-time 10 --retry 3 --output /dev/null \
+    --data-raw "$error" "${UPTIME_PING_URL}${suffix}"
+
+if [ "$status" -ne 0 ]; then
+    echo "${UPTIME_URL} is down: ${error}" >&2
+    exit 1
+fi
