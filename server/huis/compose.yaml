@@ -2,6 +2,10 @@
 # Deployed by `make deploy` from huis-infra; secrets live only in /srv/huis/.env.
 name: huis
 
+# Exact image versions: an update is a visible change (a Dependabot PR, see
+# .github/dependabot.yml), deployed with `make deploy`, not whatever the tag points to
+# on the next pull.
+
 # Least privilege for the app image (app, scheduler, migrate): no Linux capabilities
 # (it runs as an unprivileged user on port 8000), no way to gain privileges later
 # (setuid binaries), and a read-only filesystem except /tmp and the storage volume.
@@ -19,7 +23,7 @@ services:
     # The only container reachable from outside: terminates HTTPS
     # (Let's Encrypt, automatic) and forwards to the app.
     caddy:
-        image: caddy:2-alpine
+        image: caddy:2.11.9-alpine
         restart: unless-stopped
         ports:
             - '80:80'
@@ -76,7 +80,7 @@ services:
     # Sets up the app's database role (db/roles.sql) once per deploy, before the
     # migrations: creates it on a new server, keeps its password and grants current.
     db-roles:
-        image: postgres:18-alpine
+        image: postgres:18.7-alpine
         command: ['psql', '--quiet', '--host=db', '--username=huis', '--dbname=huis', '--file=/roles.sql']
         restart: 'no'
         environment:
@@ -106,7 +110,7 @@ services:
                 condition: service_completed_successfully
 
     db:
-        image: postgres:18-alpine
+        image: postgres:18.7-alpine
         restart: unless-stopped
         environment:
             POSTGRES_USER: huis
