@@ -51,6 +51,8 @@ deploy: ## Copy server/huis to /srv/huis and (re)start the stack
 	       /tmp/huis-uptime.service /tmp/huis-uptime.timer /etc/systemd/system/ \
 	  && sudo systemctl daemon-reload && sudo systemctl enable --now huis-backup.timer huis-uptime.timer'
 	ssh $(SSH_ARGS) $(SERVER) 'cd /srv/huis && docker compose pull && docker compose up -d --remove-orphans'
+	@# Caddy reads the Caddyfile only at startup, and `up` doesn't restart it for a changed file.
+	ssh $(SSH_ARGS) $(SERVER) 'cd /srv/huis && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile'
 
 logs: ## Follow the logs of the huis stack
 	ssh -t $(SSH_ARGS) $(SERVER) 'cd /srv/huis && docker compose logs -f --tail=100'

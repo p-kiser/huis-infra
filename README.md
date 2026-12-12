@@ -97,7 +97,7 @@ docker compose exec app /app/huis-app household:add-user some-household someone@
 ## Deploying changes
 
 ```bash
-make deploy   # copies compose.yaml and Caddyfile, pulls the images, restarts what changed
+make deploy   # copies compose.yaml and Caddyfile, pulls the images, restarts what changed, reloads Caddy
 make logs
 ```
 
