@@ -134,7 +134,7 @@ The `scheduler` service runs the app's scheduled tasks (`#[schedule::tasks]` in 
 It's the app image with the command `schedule:work`, deployed together with the app.
 
 ```sh
-docker compose logs scheduler                                  # what ran
+docker compose logs scheduler                                  # what ran (the output: see Monitoring)
 docker compose run --rm scheduler schedule:list                # the schedule and next runs (UTC)
 docker compose run --rm scheduler expenses:recurring           # run a task by hand
 ```
@@ -189,9 +189,8 @@ make backup   # run once now and show the log
 
 ### Monitoring the backups
 
-A check on [healthchecks.io](https://healthchecks.io) (period 1 day, grace 2 hours) receives a ping
-at the start, on success and on failure. If no success ping arrives in time — failed backup, broken
-timer, dead server — it sends an alert. Its URL goes into `BACKUP_PING_URL` in `/srv/huis/backup.env`.
+A check on healthchecks.io receives a ping at the start, on success and on failure, see
+[Monitoring](#monitoring).
 
 ### Restore test
 
@@ -217,6 +216,35 @@ docker compose exec -T db pg_restore -U huis -d huis --clean --if-exists --no-ow
 docker compose start app scheduler
 rm /tmp/backup.dump
 ```
+
+## Monitoring
+
+Three checks on [healthchecks.io](https://healthchecks.io) (free plan). Each one waits for pings and
+alerts when a ping says "failed", or when none arrives in time: that also covers a dead server.
+
+| Check | Pinged by | Period / grace | URL goes into |
+|---|---|---|---|
+| backup | `huis-backup` (`/start`, success, `/fail`) | 1 day / 2 hours | `BACKUP_PING_URL` in `/srv/huis/backup.env` |
+| nightly task | the scheduler, after `expenses:recurring` (success or `/fail`, with the task's output) | 1 day / 2 hours | `RECURRING_PING_URL` in `/srv/huis/.env` |
+| uptime | `huis-uptime.timer`, every 5 minutes: `/up` through DNS, Caddy and TLS | 5 minutes / 10 minutes | `UPTIME_PING_URL` in `/srv/huis/uptime.env` |
+
+All three are optional: without a URL, nothing is reported. The uptime check runs on the server
+itself, so it doesn't notice what only breaks outside (firewall, DNS seen from elsewhere); when the
+server is gone, its pings stop and that alerts too. It retries for 30 seconds or more, so the
+restart during a deploy doesn't count as an outage.
+
+Set up once: create the checks on healthchecks.io, then on the server create
+`/srv/huis/uptime.env` from `server/huis/uptime.env.example` (chmod 600) and add
+`RECURRING_PING_URL` to `/srv/huis/.env`. `make deploy` installs the timer and restarts the scheduler
+with the new URL.
+
+```bash
+make uptime                                                    # run the uptime check now, show its log
+```
+
+The nightly check's log on healthchecks.io shows the task's output, e.g. "2 recurring expense(s)
+created", or which recurring expense failed. That's the only place it shows up: the scheduler
+doesn't put a task's output into `docker compose logs`.
 
 ## State
 

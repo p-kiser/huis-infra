@@ -1,0 +1,14 @@
+[Unit]
+Description=Check that huis answers and report to healthchecks.io
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/huis-uptime
+# Only needs to read /srv/huis/uptime.env (owned by debian) and use the network.
+User=debian
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
