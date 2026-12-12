@@ -42,7 +42,8 @@ services:
         restart: unless-stopped
         env_file: .env
         environment:
-            DATABASE_URL: postgres://huis:${POSTGRES_PASSWORD:?}@db:5432/huis
+            # Rows only, no schema changes (see db/roles.sql).
+            DATABASE_URL: postgres://huis_app:${APP_DB_PASSWORD:?}@db:5432/huis
         volumes:
             - app_storage:/app/storage
         <<: *hardened
@@ -62,7 +63,7 @@ services:
         restart: unless-stopped
         env_file: .env
         environment:
-            DATABASE_URL: postgres://huis:${POSTGRES_PASSWORD:?}@db:5432/huis
+            DATABASE_URL: postgres://huis_app:${APP_DB_PASSWORD:?}@db:5432/huis
         <<: *hardened
         depends_on:
             db:
@@ -72,7 +73,24 @@ services:
         # Uses ~17 MiB when idle (docker stats, Dec 2026).
         mem_limit: 64m
 
-    # Runs the migrations once per deploy, before the app starts.
+    # Sets up the app's database role (db/roles.sql) once per deploy, before the
+    # migrations: creates it on a new server, keeps its password and grants current.
+    db-roles:
+        image: postgres:18-alpine
+        command: ['psql', '--quiet', '--host=db', '--username=huis', '--dbname=huis', '--file=/roles.sql']
+        restart: 'no'
+        environment:
+            PGPASSWORD: ${POSTGRES_PASSWORD:?}
+            APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+        volumes:
+            - ./db/roles.sql:/roles.sql:ro
+        <<: *hardened
+        depends_on:
+            db:
+                condition: service_healthy
+
+    # Runs the migrations once per deploy, before the app starts. As the owner `huis`:
+    # the only service that changes the schema.
     migrate:
         image: ghcr.io/p-kiser/huis-app:${APP_TAG:-latest}
         command: ['migrate', '--force']
@@ -84,6 +102,8 @@ services:
         depends_on:
             db:
                 condition: service_healthy
+            db-roles:
+                condition: service_completed_successfully
 
     db:
         image: postgres:18-alpine

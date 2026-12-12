@@ -42,8 +42,9 @@ cloud-init: ## Wait for cloud-init on the server and show its result
 	@$$(tofu output -raw ssh) 'cloud-init status --wait --long'
 
 deploy: ## Copy server/huis to /srv/huis and (re)start the stack
-	ssh $(SSH_ARGS) $(SERVER) 'sudo install -d -o debian -g debian /srv/huis'
+	ssh $(SSH_ARGS) $(SERVER) 'sudo install -d -o debian -g debian /srv/huis /srv/huis/db'
 	scp $(SSH_ARGS) server/huis/compose.yaml server/huis/Caddyfile $(SERVER):/srv/huis/
+	scp $(SSH_ARGS) server/huis/db/roles.sql $(SERVER):/srv/huis/db/
 	scp $(SSH_ARGS) server/huis/backup/* $(SERVER):/tmp/
 	ssh $(SSH_ARGS) $(SERVER) 'sudo install -m 755 /tmp/huis-backup /usr/local/bin/ \
 	  && sudo install -m 644 /tmp/huis-backup.service /tmp/huis-backup.timer /etc/systemd/system/ \

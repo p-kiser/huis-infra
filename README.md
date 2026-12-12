@@ -57,12 +57,13 @@ On the server:
 sudo install -d -o debian -g debian /srv/huis
 mv /tmp/env /srv/huis/.env && chmod 600 /srv/huis/.env
 openssl rand -hex 32                       # POSTGRES_PASSWORD (hex keeps the database URL valid)
+openssl rand -hex 32                       # APP_DB_PASSWORD
 echo "base64:$(openssl rand -base64 32)"   # APP_KEY
-nano /srv/huis/.env                        # fill in both values
+nano /srv/huis/.env                        # fill in all three values
 exit
 ```
 
-Keep both values in a password manager as well: without `APP_KEY` sessions and encrypted values are lost, without the database password a backup is useless.
+Keep these values in a password manager as well: without `APP_KEY` sessions and encrypted values are lost, without the database password a backup is useless.
 
 Then start the stack and watch it come up:
 
@@ -70,6 +71,16 @@ Then start the stack and watch it come up:
 make deploy
 make logs     # migrate exits with 0, app starts, Caddy obtains the certificate
 ```
+
+### Database roles
+
+The app and the scheduler connect as `huis_app`, which may only read and write rows.
+Only `migrate` connects as the owner `huis` and changes the schema. The one-shot
+service `db-roles` runs `server/huis/db/roles.sql` before every migration: it creates
+`huis_app` on a new server, sets its password from `APP_DB_PASSWORD` and grants access
+to the tables, also to those that later migrations create.
+
+To change `APP_DB_PASSWORD`: edit `/srv/huis/.env`, then `make deploy`.
 
 ## Households and users
 

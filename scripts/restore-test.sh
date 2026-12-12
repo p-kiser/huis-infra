@@ -37,7 +37,8 @@ docker run --detach --name "$CONTAINER" -e POSTGRES_PASSWORD=restore-test postgr
 until docker exec "$CONTAINER" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; do sleep 1; done
 
 docker exec "$CONTAINER" createdb -U postgres huis
-docker exec -i "$CONTAINER" pg_restore -U postgres --dbname=huis --no-owner --exit-on-error <"$work/backup.dump"
+# --no-privileges: the dump grants to huis_app, a role this throwaway container doesn't have.
+docker exec -i "$CONTAINER" pg_restore -U postgres --dbname=huis --no-owner --no-privileges --exit-on-error <"$work/backup.dump"
 # One count per feature table: a table missing from the dump fails here instead of going unnoticed.
 docker exec "$CONTAINER" psql -U postgres -d huis --set ON_ERROR_STOP=1 -c '
     select (select count(*) from users) as users,
